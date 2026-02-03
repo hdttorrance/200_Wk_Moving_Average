@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>200WMA Analysis Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Mono:wght@400;700&family=Crimson+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --bg-primary: #0a0e27;
+            --bg-secondary: #141b3d;
+            --bg-tertiary: #1e2749;
+            --accent-green: #00ff88;
+            --accent-red: #ff3366;
+            --accent-blue: #00d4ff;
+            --accent-purple: #b366ff;
+            --text-primary: #e8edf5;
+            --text-secondary: #8b95b0;
+            --border: #2a3558;
+        }
+        
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        
+        .dashboard-header {
+            background: linear-gradient(135deg, #1e2749 0%, #0a0e27 100%);
+            border-bottom: 2px solid var(--accent-green);
+            padding: 2rem 3rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 255, 136, 0.1);
+        }
+        
+        .header-content {
+            max-width: 1600px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        h1 {
+            font-family: 'Space Mono', monospace;
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, var(--accent-green) 0%, var(--accent-blue) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .date-range {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            text-align: right;
+        }
+        
+        .date-range strong {
+            color: var(--accent-green);
+            font-weight: 700;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem 3rem;
+        }
+        
+        .nav-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+        }
+        
+        .nav-tab {
+            padding: 1rem 2rem;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-bottom: 3px solid transparent;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .nav-tab:hover {
+            color: var(--accent-green);
+            background: rgba(0, 255, 136, 0.05);
+        }
+        
+        .nav-tab.active {
+            color: var(--accent-green);
+            border-bottom-color: var(--accent-green);
+            background: rgba(0, 255, 136, 0.1);
+        }
+        
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 30px rgba(0, 255, 136, 0.15);
+            border-color: var(--accent-green);
+        }
+        
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(180deg, var(--accent-green) 0%, var(--accent-blue) 100%);
+        }
+        
+        .stat-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            font-family: 'Space Mono', monospace;
+        }
+        
+        .stat-subtext {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+        
+        .chart-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+        
+        .chart-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+        }
+        
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stock-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        
+        .stock-table thead {
+            background: var(--bg-tertiary);
+            position: sticky;
+            top: 60px;
+            z-index: 10;
+        }
+        
+        .stock-table th {
+            padding: 1rem;
+            text-align: left;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+            color: var(--accent-green);
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .stock-table th:hover {
+            background: rgba(0, 255, 136, 0.1);
+        }
+        
+        .stock-table td {
+            padding: 1rem;
+            border-top: 1px solid var(--border);
+        }
+        
+        .stock-table tbody tr {
+            transition: all 0.2s ease;
+        }
+        
+        .stock-table tbody tr:hover {
+            background: rgba(0, 255, 136, 0.05);
+            cursor: pointer;
+        }
+        
+        .symbol {
+            font-weight: 700;
+            color: var(--accent-blue);
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+        }
+        
+        .price {
+            font-family: 'Space Mono', monospace;
+            color: var(--text-primary);
+        }
+        
+        .pct-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-family: 'Space Mono', monospace;
+        }
+        
+        .bucket-0-5 {
+            background: rgba(0, 255, 136, 0.2);
+            color: var(--accent-green);
+        }
+        
+        .bucket-5-10 {
+            background: rgba(0, 212, 255, 0.2);
+            color: var(--accent-blue);
+        }
+        
+        .bucket-10-20 {
+            background: rgba(179, 102, 255, 0.2);
+            color: var(--accent-purple);
+        }
+        
+        .bucket-20-plus {
+            background: rgba(255, 51, 102, 0.2);
+            color: var(--accent-red);
+        }
+        
+        .search-filter {
+            margin-bottom: 1.5rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .search-input {
+            flex: 1;
+            min-width: 300px;
+            padding: 1rem 1.5rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+        }
+        
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent-green);
+            box-shadow: 0 0 0 3px rgba(0, 255, 136, 0.1);
+        }
+        
+        .filter-btn {
+            padding: 1rem 1.5rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+        
+        .filter-btn:hover,
+        .filter-btn.active {
+            background: var(--accent-green);
+            color: var(--bg-primary);
+            border-color: var(--accent-green);
+        }
+        
+        .changes-list {
+            display: grid;
+            gap: 1rem;
+        }
+        
+        .change-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        
+        .change-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .change-date {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            font-family: 'Space Mono', monospace;
+        }
+        
+        .change-stats {
+            display: flex;
+            gap: 2rem;
+        }
+        
+        .change-stat {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .change-stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-family: 'Space Mono', monospace;
+        }
+        
+        .new-entry {
+            color: var(--accent-green);
+        }
+        
+        .exit {
+            color: var(--accent-red);
+        }
+        
+        .symbols-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 0.5rem;
+        }
+        
+        .symbol-chip {
+            padding: 0.5rem;
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            font-family: 'Space Mono', monospace;
+            transition: all 0.2s ease;
+        }
+        
+        .symbol-chip:hover {
+            background: var(--accent-green);
+            color: var(--bg-primary);
+            transform: scale(1.05);
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 14, 39, 0.95);
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+        
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .modal-content {
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent-green);
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 900px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        
+        .modal-close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: var(--accent-red);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.5rem;
+            font-weight: 700;
+            transition: all 0.3s ease;
+        }
+        
+        .modal-close:hover {
+            transform: rotate(90deg);
+            background: #ff6688;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+            
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stock-table {
+                font-size: 0.85rem;
+            }
+            
+            .stock-table th,
+            .stock-table td {
+                padding: 0.75rem 0.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-header">
+        <div class="header-content">
+            <h1>⟨ 200WMA ANALYSIS ⟩</h1>
+            <div class="date-range">
+                <div>Analysis Period</div>
+                <strong>2026-01-28</strong> → <strong>2026-02-03</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="showTab('overview')">Overview</button>
+            <button class="nav-tab" onclick="showTab('stocks')">All Stocks</button>
+            <button class="nav-tab" onclick="showTab('changes')">Changes</button>
+            <button class="nav-tab" onclick="showTab('analysis')">Deep Analysis</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="overview" class="tab-content active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Latest Count</div>
+                    <div class="stat-value">111</div>
+                    <div class="stat-subtext">stocks below 200WMA</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Average Discount</div>
+                    <div class="stat-value">14.4%</div>
+                    <div class="stat-subtext">mean % below 200WMA</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Median Discount</div>
+                    <div class="stat-value">9.2%</div>
+                    <div class="stat-subtext">middle value</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Deep Discounts</div>
+                    <div class="stat-value">33</div>
+                    <div class="stat-subtext">stocks 20%+ below</div>
+                </div>
+            </div>
+
+            <div class="chart-grid">
+                <div class="chart-container">
+                    <div class="chart-title">Total Stocks Below 200WMA</div>
+                    <canvas id="totalChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Average % Below 200WMA</div>
+                    <canvas id="avgPctChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">Distribution by Bucket</div>
+                <canvas id="bucketChart"></canvas>
+            </div>
+        </div>
+
+        <!-- All Stocks Tab -->
+        <div id="stocks" class="tab-content">
+            <div class="search-filter">
+                <input type="text" id="stockSearch" class="search-input" placeholder="Search by symbol...">
+                <button class="filter-btn" onclick="filterBucket('all')">All</button>
+                <button class="filter-btn" onclick="filterBucket('0–5%')">0-5%</button>
+                <button class="filter-btn" onclick="filterBucket('5–10%')">5-10%</button>
+                <button class="filter-btn" onclick="filterBucket('10–20%')">10-20%</button>
+                <button class="filter-btn" onclick="filterBucket('20%+')">20%+</button>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table class="stock-table" id="stockTable">
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable(0)">Symbol ▼</th>
+                            <th onclick="sortTable(1)">Price</th>
+                            <th onclick="sortTable(2)">200WMA</th>
+                            <th onclick="sortTable(3)">% Below</th>
+                            <th onclick="sortTable(4)">Bucket</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockTableBody">
+                        <!-- Populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Changes Tab -->
+        <div id="changes" class="tab-content">
+            <div class="changes-list" id="changesList">
+                <!-- Populated by JavaScript -->
+            </div>
+        </div>
+
+        <!-- Analysis Tab -->
+        <div id="analysis" class="tab-content">
+            <div class="chart-container">
+                <div class="chart-title">Persistent Stocks Heatmap</div>
+                <div id="heatmap"></div>
+            </div>
+            
+            <div class="chart-grid">
+                <div class="chart-container">
+                    <div class="chart-title">New Entries vs Exits</div>
+                    <canvas id="flowChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Bucket Distribution (Latest)</div>
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Detail Modal -->
+    <div id="stockModal" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal()">×</button>
+            <div id="modalContent"></div>
+        </div>
+    </div>
+
+    <script>
+        // Data from Python
+        const dashboardData = {"summary": [{"date": "2026-01-28", "total": 108, "avg_pct": 16.14, "median_pct": 9.77, "bucket_0_5": 23, "bucket_5_10": 31, "bucket_10_20": 19, "bucket_20_plus": 35}, {"date": "2026-01-29", "total": 129, "avg_pct": 16.49, "median_pct": 14.93, "bucket_0_5": 27, "bucket_5_10": 22, "bucket_10_20": 43, "bucket_20_plus": 37}, {"date": "2026-02-02", "total": 121, "avg_pct": 19.16, "median_pct": 15.12, "bucket_0_5": 22, "bucket_5_10": 28, "bucket_10_20": 22, "bucket_20_plus": 49}, {"date": "2026-02-03", "total": 111, "avg_pct": 14.36, "median_pct": 9.19, "bucket_0_5": 36, "bucket_5_10": 21, "bucket_10_20": 21, "bucket_20_plus": 33}], "changes": [{"date": "2026-01-29", "new": 109, "removed": 88, "new_symbols": ["ABNB", "AFL", "AIG", "AIZ", "AJG", "AKAM", "ALB", "AZO", "BBY", "BK", "BLK", "BR", "BRK-B", "BRO", "BSX", "BXP", "COST", "CPB", "CTSH", "DAL", "DAY", "DDOG", "DE", "DELL", "DG", "DGX", "DHI", "DHR", "EA", "ECL", "EG", "EVRG", "EXR", "FAST", "FICO", "FRT", "FTNT", "GPC", "GS", "HAL", "IT", "J", "JD", "JKHY", "KDP", "LDOS", "LIN", "LRCX", "LULU", "LUV", "MAA", "MAR", "MAS", "MDT", "MMM", "MNST", "MOS", "MRSH", "MS", "MSFT", "MU", "NCLH", "NFLX", "NI", "NOC", "NRG", "O", "ORLY", "PCG", "PEP", "PFG", "PNW", "PODD", "QCOM", "ROL", "ROP", "ROST", "RVTY", "SBAC", "SLB", "SO", "SPG", "SWKS", "SYK", "T", "TAP", "TDY", "TECH", "TEL", "TFC", "TGT", "TKO", "TMO", "TPL", "UNP", "WBD", "WMB", "WRB", "WSM", "WST", "WTW", "WY", "WYNN", "XEL", "XOM", "XYL", "ZBH", "ZBRA", "ZTS"], "removed_symbols": ["AAPL", "ACGL", "AEP", "AMZN", "ANET", "ATO", "CAT", "CBRE", "CCI", "CDW", "CEG", "CFG", "CHD", "CINF", "CMCSA", "CME", "CMG", "CPT", "CRH", "CRL", "CSCO", "CSX", "CTRA", "D", "DOC", "DPZ", "EBAY", "EFX", "EMR", "EOG", "EQR", "ESS", "ETN", "EXE", "F", "FANG", "FCX", "GD", "GE", "GM", "GPN", "HON", "HPE", "IP", "IR", "ITW", "JNJ", "KIM", "KLAC", "KMB", "KMI", "KO", "KR", "KVUE", "L", "LEN", "LII", "LLY", "LMT", "LOW", "MELI", "MET", "NEE", "ORCL", "OTIS", "RF", "ROKU", "RTX", "TRMB", "TRV", "TSCO", "TSN", "TT", "TTD", "TTWO", "UDR", "UHS", "URI", "V", "VICI", "VRSN", "VRTX", "VZ", "WAB", "WDAY", "WDC", "WFC", "WM"]}, {"date": "2026-02-02", "new": 94, "removed": 102, "new_symbols": ["AEE", "ALGN", "AMD", "BX", "CAG", "CAH", "CAT", "CBOE", "CBRE", "CCI", "CCL", "CDNS", "CDW", "CEG", "CHTR", "CI", "CINF", "CL", "CME", "CMG", "CMI", "CMS", "CNC", "COF", "COIN", "COO", "COP", "CTRA", "CVNA", "DOV", "DOW", "DPZ", "EQIX", "ERIE", "ETN", "EXE", "FDX", "FE", "FIS", "FIX", "FOX", "HCA", "IFF", "ILMN", "IQV", "ITW", "JNJ", "KEYS", "KHC", "KLAC", "KMI", "LNT", "MA", "MELI", "MO", "MOH", "MPC", "MRVL", "NEE", "NTRS", "ODFL", "PANW", "PAYX", "PFE", "PGR", "PHM", "PKG", "PPG", "PRU", "PSA", "REG", "RJF", "RL", "ROK", "SOLV", "SWK", "TDG", "TMUS", "TRMB", "TSLA", "TSM", "TSN", "UDR", "ULTA", "UNH", "UPS", "V", "VLO", "VRSN", "WAB", "WELL", "WMT", "XYZ", "YUM"], "removed_symbols": ["ABBV", "ABNB", "AFL", "AIG", "AIZ", "AJG", "AKAM", "AMAT", "AOS", "AZO", "BBY", "BK", "BLK", "BR", "BRK-B", "BRO", "COST", "CPB", "CTSH", "DAL", "DAY", "DDOG", "DE", "DELL", "DGX", "DHI", "DHR", "DXCM", "EA", "ECL", "EG", "EME", "EVRG", "EXR", "FAST", "FICO", "FTNT", "GLW", "GPC", "GS", "HAL", "IT", "JBL", "JD", "KDP", "KKR", "LDOS", "LH", "LIN", "LRCX", "LUV", "LW", "LYV", "MAR", "MAS", "MMM", "MNST", "MOS", "MRSH", "MS", "MSFT", "MU", "NCLH", "NFLX", "NI", "NOC", "NSC", "O", "PEP", "PFG", "PNW", "PODD", "QCOM", "RMD", "ROL", "ROP", "ROST", "RVTY", "SBAC", "SLB", "SNOW", "SPG", "SWKS", "SYK", "T", "TAP", "TECH", "TFC", "TKO", "TPL", "VTR", "WBD", "WMB", "WRB", "WSM", "WST", "WTW", "WYNN", "XYL", "ZBH", "ZBRA", "ZTS"]}, {"date": "2026-02-03", "new": 87, "removed": 97, "new_symbols": ["AAPL", "ABBV", "ABT", "ACGL", "ACN", "ADBE", "ADI", "ADM", "ADP", "AMAT", "AMCR", "AMP", "AMT", "AMZN", "AOS", "APP", "APTV", "BALL", "BKR", "BMY", "BR", "BRO", "C", "CARR", "CB", "CHD", "CMCSA", "CNP", "D", "DAL", "DASH", "DAY", "DD", "DE", "DECK", "DELL", "DHI", "DLR", "DLTR", "EA", "EFX", "EL", "EXPD", "FANG", "FSLR", "FTNT", "HAL", "INCY", "INVH", "IP", "JBL", "JPM", "KMB", "KR", "LH", "LIN", "LLY", "LOW", "LRCX", "LVS", "LW", "LYV", "NKE", "NVR", "ON", "ORCL", "OTIS", "PAYC", "QCOM", "RSG", "SBAC", "SMCI", "SNDK", "SPG", "SPGI", "SRE", "STLD", "TAP", "TECH", "TKO", "TPL", "TPR", "TRGP", "TSCO", "TTD", "TXN", "TXT"], "removed_symbols": ["AEE", "ALB", "ALGN", "BSX", "CBRE", "CCI", "CCL", "CDNS", "CEG", "CI", "CINF", "CL", "CLX", "CME", "CMG", "CMI", "CMS", "CNC", "COIN", "COO", "COP", "CVNA", "DOV", "DOW", "DPZ", "EQIX", "ERIE", "ETN", "EXE", "EXPE", "FDX", "FE", "FIS", "IFF", "ILMN", "IQV", "ITW", "J", "JCI", "JKHY", "JNJ", "KEYS", "KMI", "LNT", "LULU", "MA", "MAA", "MDT", "MELI", "MO", "MOH", "MPC", "MRVL", "NEE", "NRG", "NTRS", "ODFL", "PANW", "PCG", "PFE", "PGR", "PHM", "PKG", "PPG", "PRU", "PSA", "REG", "RJF", "RL", "ROK", "SO", "SOLV", "SWK", "TDG", "TDY", "TEL", "TGT", "TMUS", "TSLA", "TSM", "TYL", "UDR", "ULTA", "UNH", "UNP", "UPS", "V", "VLO", "VRSN", "WAB", "WELL", "WMT", "WY", "XEL", "XOM", "XYZ", "YUM"]}], "stock_histories": {"CHTR": [{"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 125.89, "wma": 133.07, "pct": 5.4, "bucket": "5\u201310%"}], "FIX": [{"date": "2026-02-02", "price": 248.76, "wma": 406.6, "pct": 38.82, "bucket": "20%+"}, {"date": "2026-02-03", "price": 38.94, "wma": 44.68, "pct": 12.85, "bucket": "10\u201320%"}], "NRG": [{"date": "2026-01-29", "price": 282.1, "wma": 306.59, "pct": 7.99, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 80.65, "wma": 86.21, "pct": 6.45, "bucket": "5\u201310%"}], "CMG": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}], "GE": [{"date": "2026-01-28", "price": 40.62, "wma": 44.64, "pct": 9.01, "bucket": "5\u201310%"}], "LVS": [{"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "ZTS": [{"date": "2026-01-29", "price": 69.6, "wma": 83.36, "pct": 16.5, "bucket": "10\u201320%"}], "YUM": [{"date": "2026-02-02", "price": 111.19, "wma": 116.59, "pct": 4.63, "bucket": "0\u20135%"}], "TDY": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}, {"date": "2026-02-02", "price": 79.15, "wma": 79.87, "pct": 0.9, "bucket": "0\u20135%"}], "KKR": [{"date": "2026-01-28", "price": 73.36, "wma": 95.5, "pct": 23.19, "bucket": "20%+"}, {"date": "2026-01-29", "price": 27.16, "wma": 40.85, "pct": 33.51, "bucket": "20%+"}], "AEE": [{"date": "2026-02-02", "price": 109.41, "wma": 109.66, "pct": 0.23, "bucket": "0\u20135%"}], "WFC": [{"date": "2026-01-28", "price": 538.7, "wma": 550.99, "pct": 2.23, "bucket": "0\u20135%"}], "LDOS": [{"date": "2026-01-29", "price": 219.62, "wma": 225.88, "pct": 2.77, "bucket": "0\u20135%"}], "TMUS": [{"date": "2026-02-02", "price": 187.2, "wma": 372.49, "pct": 49.74, "bucket": "20%+"}], "AFL": [{"date": "2026-01-29", "price": 106.09, "wma": 109.67, "pct": 3.26, "bucket": "0\u20135%"}], "SWK": [{"date": "2026-02-02", "price": 71.99, "wma": 103.51, "pct": 30.45, "bucket": "20%+"}], "LEN": [{"date": "2026-01-28", "price": 39.83, "wma": 43.36, "pct": 8.14, "bucket": "5\u201310%"}], "JBL": [{"date": "2026-01-28", "price": 119.1, "wma": 119.75, "pct": 0.54, "bucket": "0\u20135%"}, {"date": "2026-01-29", "price": 99.9, "wma": 106.72, "pct": 6.39, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 329.83, "wma": 337.5, "pct": 2.27, "bucket": "0\u20135%"}], "LMT": [{"date": "2026-01-28", "price": 39.83, "wma": 43.36, "pct": 8.14, "bucket": "5\u201310%"}], "KHC": [{"date": "2026-02-02", "price": 28.88, "wma": 40.74, "pct": 29.12, "bucket": "20%+"}, {"date": "2026-02-03", "price": 16.45, "wma": 18.56, "pct": 11.37, "bucket": "10\u201320%"}], "RJF": [{"date": "2026-02-02", "price": 11.18, "wma": 15.05, "pct": 25.71, "bucket": "20%+"}], "LYB": [{"date": "2026-01-28", "price": 324.91, "wma": 337.22, "pct": 3.65, "bucket": "0\u20135%"}, {"date": "2026-01-29", "price": 107.24, "wma": 116.63, "pct": 8.05, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 72.53, "wma": 95.23, "pct": 23.84, "bucket": "20%+"}, {"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "SOLV": [{"date": "2026-02-02", "price": 71.99, "wma": 103.51, "pct": 30.45, "bucket": "20%+"}], "KDP": [{"date": "2026-01-29", "price": 141.78, "wma": 144.99, "pct": 2.21, "bucket": "0\u20135%"}], "FRT": [{"date": "2026-01-29", "price": 43.6, "wma": 66.21, "pct": 34.15, "bucket": "20%+"}, {"date": "2026-02-02", "price": 248.76, "wma": 406.6, "pct": 38.82, "bucket": "20%+"}, {"date": "2026-02-03", "price": 26.9, "wma": 39.78, "pct": 32.37, "bucket": "20%+"}], "NOC": [{"date": "2026-01-29", "price": 208.92, "wma": 249.93, "pct": 16.41, "bucket": "10\u201320%"}], "ORLY": [{"date": "2026-01-29", "price": 138.87, "wma": 140.89, "pct": 1.44, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 56.08, "wma": 69.17, "pct": 18.93, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "ULTA": [{"date": "2026-02-02", "price": 69.75, "wma": 83.15, "pct": 16.11, "bucket": "10\u201320%"}], "IR": [{"date": "2026-01-28", "price": 224.54, "wma": 225.91, "pct": 0.61, "bucket": "0\u20135%"}], "WYNN": [{"date": "2026-01-29", "price": 69.6, "wma": 83.36, "pct": 16.5, "bucket": "10\u201320%"}], "CHD": [{"date": "2026-01-28", "price": 172.97, "wma": 181.1, "pct": 4.49, "bucket": "0\u20135%"}, {"date": "2026-02-03", "price": 174.29, "wma": 180.9, "pct": 3.65, "bucket": "0\u20135%"}], "FAST": [{"date": "2026-01-29", "price": 271.27, "wma": 290.65, "pct": 6.67, "bucket": "5\u201310%"}], "MELI": [{"date": "2026-01-28", "price": 273.53, "wma": 306.55, "pct": 10.77, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 199.17, "wma": 224.97, "pct": 11.47, "bucket": "10\u201320%"}], "VICI": [{"date": "2026-01-28", "price": 149.86, "wma": 150.25, "pct": 0.26, "bucket": "0\u20135%"}], "APP": [{"date": "2026-02-03", "price": 235.08, "wma": 246.37, "pct": 4.58, "bucket": "0\u20135%"}], "ITW": [{"date": "2026-01-28", "price": 119.1, "wma": 119.75, "pct": 0.54, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 117.22, "wma": 119.51, "pct": 1.92, "bucket": "0\u20135%"}], "ADI": [{"date": "2026-02-03", "price": 271.93, "wma": 434.13, "pct": 37.36, "bucket": "20%+"}], "ROL": [{"date": "2026-01-29", "price": 44.43, "wma": 61.34, "pct": 27.57, "bucket": "20%+"}], "BR": [{"date": "2026-01-29", "price": 256.02, "wma": 261.91, "pct": 2.25, "bucket": "0\u20135%"}, {"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "RMD": [{"date": "2026-01-28", "price": 258.48, "wma": 332.2, "pct": 22.19, "bucket": "20%+"}, {"date": "2026-01-29", "price": 99.24, "wma": 117.95, "pct": 15.86, "bucket": "10\u201320%"}], "BRK-B": [{"date": "2026-01-29", "price": 256.02, "wma": 261.91, "pct": 2.25, "bucket": "0\u20135%"}], "KMB": [{"date": "2026-01-28", "price": 73.36, "wma": 95.5, "pct": 23.19, "bucket": "20%+"}, {"date": "2026-02-03", "price": 329.83, "wma": 337.5, "pct": 2.27, "bucket": "0\u20135%"}], "CSX": [{"date": "2026-01-28", "price": 117.09, "wma": 123.55, "pct": 5.23, "bucket": "5\u201310%"}], "DGX": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}], "KIM": [{"date": "2026-01-28", "price": 17.15, "wma": 18.62, "pct": 7.89, "bucket": "5\u201310%"}], "BKR": [{"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "PPG": [{"date": "2026-02-02", "price": 11.18, "wma": 15.05, "pct": 25.71, "bucket": "20%+"}], "PRU": [{"date": "2026-02-02", "price": 100.16, "wma": 118.05, "pct": 15.15, "bucket": "10\u201320%"}], "BX": [{"date": "2026-02-02", "price": 65.9, "wma": 70.94, "pct": 7.11, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 26.46, "wma": 28.83, "pct": 8.23, "bucket": "5\u201310%"}], "TECH": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}, {"date": "2026-02-03", "price": 70.38, "wma": 83.15, "pct": 15.36, "bucket": "10\u201320%"}], "BXP": [{"date": "2026-01-29", "price": 256.02, "wma": 261.91, "pct": 2.25, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 266.79, "wma": 297.3, "pct": 10.26, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 26.46, "wma": 28.83, "pct": 8.23, "bucket": "5\u201310%"}], "CLX": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-01-29", "price": 129.0, "wma": 133.23, "pct": 3.17, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}], "EG": [{"date": "2026-01-29", "price": 86.92, "wma": 104.29, "pct": 16.66, "bucket": "10\u201320%"}], "MOS": [{"date": "2026-01-29", "price": 46.86, "wma": 94.21, "pct": 50.26, "bucket": "20%+"}], "LH": [{"date": "2026-01-28", "price": 39.83, "wma": 43.36, "pct": 8.14, "bucket": "5\u201310%"}, {"date": "2026-01-29", "price": 27.16, "wma": 40.85, "pct": 33.51, "bucket": "20%+"}, {"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "JD": [{"date": "2026-01-29", "price": 141.78, "wma": 144.99, "pct": 2.21, "bucket": "0\u20135%"}], "FCX": [{"date": "2026-01-28", "price": 40.62, "wma": 44.64, "pct": 9.01, "bucket": "5\u201310%"}], "JCI": [{"date": "2026-01-28", "price": 119.1, "wma": 119.75, "pct": 0.54, "bucket": "0\u20135%"}, {"date": "2026-01-29", "price": 141.78, "wma": 144.99, "pct": 2.21, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 117.22, "wma": 119.51, "pct": 1.92, "bucket": "0\u20135%"}], "WBD": [{"date": "2026-01-29", "price": 196.67, "wma": 373.77, "pct": 47.38, "bucket": "20%+"}], "BRO": [{"date": "2026-01-29", "price": 256.02, "wma": 261.91, "pct": 2.25, "bucket": "0\u20135%"}, {"date": "2026-02-03", "price": 26.46, "wma": 28.83, "pct": 8.23, "bucket": "5\u201310%"}], "PGR": [{"date": "2026-02-02", "price": 62.94, "wma": 135.63, "pct": 53.59, "bucket": "20%+"}], "VLO": [{"date": "2026-02-02", "price": 28.53, "wma": 36.2, "pct": 21.18, "bucket": "20%+"}], "JPM": [{"date": "2026-02-03", "price": 41.11, "wma": 43.31, "pct": 5.07, "bucket": "5\u201310%"}], "ROKU": [{"date": "2026-01-28", "price": 44.35, "wma": 61.34, "pct": 27.7, "bucket": "20%+"}], "ACGL": [{"date": "2026-01-28", "price": 270.43, "wma": 297.6, "pct": 9.13, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 271.93, "wma": 434.13, "pct": 37.36, "bucket": "20%+"}], "TDG": [{"date": "2026-02-02", "price": 155.66, "wma": 210.59, "pct": 26.09, "bucket": "20%+"}], "CMCSA": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 125.89, "wma": 133.07, "pct": 5.4, "bucket": "5\u201310%"}], "QCOM": [{"date": "2026-01-29", "price": 99.24, "wma": 117.95, "pct": 15.86, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 46.5, "wma": 61.28, "pct": 24.12, "bucket": "20%+"}], "CFG": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}], "IP": [{"date": "2026-01-28", "price": 119.1, "wma": 119.75, "pct": 0.54, "bucket": "0\u20135%"}, {"date": "2026-02-03", "price": 329.83, "wma": 337.5, "pct": 2.27, "bucket": "0\u20135%"}], "VRSN": [{"date": "2026-01-28", "price": 149.86, "wma": 150.25, "pct": 0.26, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 69.75, "wma": 83.15, "pct": 16.11, "bucket": "10\u201320%"}], "CNP": [{"date": "2026-02-03", "price": 118.56, "wma": 123.83, "pct": 4.26, "bucket": "0\u20135%"}], "HAL": [{"date": "2026-01-29", "price": 214.08, "wma": 232.65, "pct": 7.98, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 62.76, "wma": 63.49, "pct": 1.15, "bucket": "0\u20135%"}], "ODFL": [{"date": "2026-02-02", "price": 39.68, "wma": 44.69, "pct": 11.2, "bucket": "10\u201320%"}], "LW": [{"date": "2026-01-28", "price": 324.91, "wma": 337.22, "pct": 3.65, "bucket": "0\u20135%"}, {"date": "2026-01-29", "price": 17.14, "wma": 18.62, "pct": 7.94, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "ROK": [{"date": "2026-02-02", "price": 11.18, "wma": 15.05, "pct": 25.71, "bucket": "20%+"}], "INCY": [{"date": "2026-02-03", "price": 216.6, "wma": 225.66, "pct": 4.02, "bucket": "0\u20135%"}], "AMT": [{"date": "2026-02-03", "price": 240.79, "wma": 242.78, "pct": 0.82, "bucket": "0\u20135%"}], "SNOW": [{"date": "2026-01-28", "price": 184.16, "wma": 231.32, "pct": 20.39, "bucket": "20%+"}, {"date": "2026-01-29", "price": 44.43, "wma": 61.34, "pct": 27.57, "bucket": "20%+"}], "T": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}], "PANW": [{"date": "2026-02-02", "price": 62.94, "wma": 135.63, "pct": 53.59, "bucket": "20%+"}], "COF": [{"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 51.73, "wma": 76.88, "pct": 32.71, "bucket": "20%+"}], "UHS": [{"date": "2026-01-28", "price": 26.21, "wma": 30.97, "pct": 15.38, "bucket": "10\u201320%"}], "BALL": [{"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "LLY": [{"date": "2026-01-28", "price": 39.83, "wma": 43.36, "pct": 8.14, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 338.65, "wma": 433.76, "pct": 21.93, "bucket": "20%+"}], "DHR": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}], "F": [{"date": "2026-01-28", "price": 28.41, "wma": 33.24, "pct": 14.54, "bucket": "10\u201320%"}], "EXPD": [{"date": "2026-02-03", "price": 114.98, "wma": 132.02, "pct": 12.91, "bucket": "10\u201320%"}], "XYL": [{"date": "2026-01-29", "price": 69.6, "wma": 83.36, "pct": 16.5, "bucket": "10\u201320%"}], "ATO": [{"date": "2026-01-28", "price": 164.92, "wma": 241.83, "pct": 31.8, "bucket": "20%+"}], "ABNB": [{"date": "2026-01-29", "price": 261.22, "wma": 297.55, "pct": 12.21, "bucket": "10\u201320%"}], "LUV": [{"date": "2026-01-29", "price": 74.0, "wma": 95.51, "pct": 22.52, "bucket": "20%+"}], "ILMN": [{"date": "2026-02-02", "price": 19.81, "wma": 27.79, "pct": 28.71, "bucket": "20%+"}], "IQV": [{"date": "2026-02-02", "price": 117.22, "wma": 119.51, "pct": 1.92, "bucket": "0\u20135%"}], "EXE": [{"date": "2026-01-28", "price": 272.38, "wma": 290.65, "pct": 6.29, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 29.59, "wma": 33.2, "pct": 10.88, "bucket": "10\u201320%"}], "DPZ": [{"date": "2026-01-28", "price": 84.89, "wma": 104.28, "pct": 18.6, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 126.83, "wma": 183.73, "pct": 30.97, "bucket": "20%+"}], "C": [{"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "MRSH": [{"date": "2026-01-29", "price": 329.62, "wma": 337.24, "pct": 2.26, "bucket": "0\u20135%"}], "DLR": [{"date": "2026-02-03", "price": 53.82, "wma": 101.46, "pct": 46.96, "bucket": "20%+"}], "VRTX": [{"date": "2026-01-28", "price": 149.86, "wma": 150.25, "pct": 0.26, "bucket": "0\u20135%"}], "CTSH": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}], "DG": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 63.06, "wma": 63.49, "pct": 0.67, "bucket": "0\u20135%"}, {"date": "2026-02-03", "price": 51.73, "wma": 76.88, "pct": 32.71, "bucket": "20%+"}], "DOC": [{"date": "2026-01-28", "price": 84.89, "wma": 104.28, "pct": 18.6, "bucket": "10\u201320%"}], "LYV": [{"date": "2026-01-28", "price": 205.33, "wma": 225.08, "pct": 8.78, "bucket": "5\u201310%"}, {"date": "2026-01-29", "price": 74.0, "wma": 95.51, "pct": 22.52, "bucket": "20%+"}, {"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "INVH": [{"date": "2026-02-03", "price": 329.83, "wma": 337.5, "pct": 2.27, "bucket": "0\u20135%"}], "TT": [{"date": "2026-01-28", "price": 194.01, "wma": 373.76, "pct": 48.09, "bucket": "20%+"}], "EFX": [{"date": "2026-01-28", "price": 124.72, "wma": 183.92, "pct": 32.19, "bucket": "20%+"}, {"date": "2026-02-03", "price": 212.74, "wma": 351.63, "pct": 39.5, "bucket": "20%+"}], "GS": [{"date": "2026-01-29", "price": 214.08, "wma": 232.65, "pct": 7.98, "bucket": "5\u201310%"}], "LOW": [{"date": "2026-01-28", "price": 341.85, "wma": 434.52, "pct": 21.33, "bucket": "20%+"}, {"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "ORCL": [{"date": "2026-01-28", "price": 64.95, "wma": 135.83, "pct": 52.18, "bucket": "20%+"}, {"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "DAL": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 71.96, "wma": 80.79, "pct": 10.93, "bucket": "10\u201320%"}], "CAG": [{"date": "2026-02-02", "price": 65.9, "wma": 70.94, "pct": 7.11, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "NFLX": [{"date": "2026-01-29", "price": 208.92, "wma": 249.93, "pct": 16.41, "bucket": "10\u201320%"}], "NCLH": [{"date": "2026-01-29", "price": 282.1, "wma": 306.59, "pct": 7.99, "bucket": "5\u201310%"}], "BLK": [{"date": "2026-01-29", "price": 256.02, "wma": 261.91, "pct": 2.25, "bucket": "0\u20135%"}], "WAB": [{"date": "2026-01-28", "price": 26.21, "wma": 30.97, "pct": 15.38, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 28.53, "wma": 36.2, "pct": 21.18, "bucket": "20%+"}], "SBAC": [{"date": "2026-01-29", "price": 44.43, "wma": 61.34, "pct": 27.57, "bucket": "20%+"}, {"date": "2026-02-03", "price": 19.0, "wma": 27.79, "pct": 31.62, "bucket": "20%+"}], "CL": [{"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}], "KEYS": [{"date": "2026-02-02", "price": 28.88, "wma": 40.74, "pct": 29.12, "bucket": "20%+"}], "TTWO": [{"date": "2026-01-28", "price": 194.01, "wma": 373.76, "pct": 48.09, "bucket": "20%+"}], "ADBE": [{"date": "2026-02-03", "price": 271.93, "wma": 434.13, "pct": 37.36, "bucket": "20%+"}], "MSFT": [{"date": "2026-01-29", "price": 204.0, "wma": 225.08, "pct": 9.36, "bucket": "5\u201310%"}], "CARR": [{"date": "2026-02-03", "price": 26.46, "wma": 28.83, "pct": 8.23, "bucket": "5\u201310%"}], "WMB": [{"date": "2026-01-29", "price": 26.35, "wma": 30.97, "pct": 14.93, "bucket": "10\u201320%"}], "EA": [{"date": "2026-01-29", "price": 191.52, "wma": 353.28, "pct": 45.79, "bucket": "20%+"}, {"date": "2026-02-03", "price": 126.16, "wma": 183.73, "pct": 31.33, "bucket": "20%+"}], "BBY": [{"date": "2026-01-29", "price": 256.02, "wma": 261.91, "pct": 2.25, "bucket": "0\u20135%"}], "BSX": [{"date": "2026-01-29", "price": 256.02, "wma": 261.91, "pct": 2.25, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 266.79, "wma": 297.3, "pct": 10.26, "bucket": "10\u201320%"}], "GPN": [{"date": "2026-01-28", "price": 227.96, "wma": 232.72, "pct": 2.04, "bucket": "0\u20135%"}], "CSCO": [{"date": "2026-01-28", "price": 117.09, "wma": 123.55, "pct": 5.23, "bucket": "5\u201310%"}], "LNT": [{"date": "2026-02-02", "price": 331.76, "wma": 337.51, "pct": 1.7, "bucket": "0\u20135%"}], "MRVL": [{"date": "2026-02-02", "price": 62.94, "wma": 135.63, "pct": 53.59, "bucket": "20%+"}], "FICO": [{"date": "2026-01-29", "price": 109.7, "wma": 132.08, "pct": 16.94, "bucket": "10\u201320%"}], "AJG": [{"date": "2026-01-29", "price": 261.22, "wma": 297.55, "pct": 12.21, "bucket": "10\u201320%"}], "TSM": [{"date": "2026-02-02", "price": 187.2, "wma": 372.49, "pct": 49.74, "bucket": "20%+"}], "EME": [{"date": "2026-01-28", "price": 41.9, "wma": 66.2, "pct": 36.71, "bucket": "20%+"}, {"date": "2026-01-29", "price": 125.2, "wma": 183.93, "pct": 31.93, "bucket": "20%+"}], "WY": [{"date": "2026-01-29", "price": 149.69, "wma": 150.25, "pct": 0.37, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 111.19, "wma": 116.59, "pct": 4.63, "bucket": "0\u20135%"}], "CCI": [{"date": "2026-01-28", "price": 172.97, "wma": 181.1, "pct": 4.49, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 54.15, "wma": 101.46, "pct": 46.63, "bucket": "20%+"}], "MAA": [{"date": "2026-01-29", "price": 107.24, "wma": 116.63, "pct": 8.05, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 72.53, "wma": 95.23, "pct": 23.84, "bucket": "20%+"}], "MPC": [{"date": "2026-02-02", "price": 210.42, "wma": 249.44, "pct": 15.64, "bucket": "10\u201320%"}], "ON": [{"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "DXCM": [{"date": "2026-01-28", "price": 84.89, "wma": 104.28, "pct": 18.6, "bucket": "10\u201320%"}, {"date": "2026-01-29", "price": 125.2, "wma": 183.93, "pct": 31.93, "bucket": "20%+"}], "DASH": [{"date": "2026-02-03", "price": 71.96, "wma": 80.79, "pct": 10.93, "bucket": "10\u201320%"}], "COST": [{"date": "2026-01-29", "price": 115.23, "wma": 123.54, "pct": 6.73, "bucket": "5\u201310%"}], "HCA": [{"date": "2026-02-02", "price": 61.18, "wma": 76.93, "pct": 20.47, "bucket": "20%+"}, {"date": "2026-02-03", "price": 62.76, "wma": 63.49, "pct": 1.15, "bucket": "0\u20135%"}], "CBOE": [{"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "KLAC": [{"date": "2026-01-28", "price": 27.78, "wma": 40.85, "pct": 31.99, "bucket": "20%+"}, {"date": "2026-02-02", "price": 28.88, "wma": 40.74, "pct": 29.12, "bucket": "20%+"}, {"date": "2026-02-03", "price": 16.45, "wma": 18.56, "pct": 11.37, "bucket": "10\u201320%"}], "CRH": [{"date": "2026-01-28", "price": 174.83, "wma": 211.3, "pct": 17.26, "bucket": "10\u201320%"}], "DAY": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 71.96, "wma": 80.79, "pct": 10.93, "bucket": "10\u201320%"}], "CAT": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 54.15, "wma": 101.46, "pct": 46.63, "bucket": "20%+"}, {"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "RF": [{"date": "2026-01-28", "price": 44.35, "wma": 61.34, "pct": 27.7, "bucket": "20%+"}], "SPG": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}, {"date": "2026-02-03", "price": 19.0, "wma": 27.79, "pct": 31.62, "bucket": "20%+"}], "VZ": [{"date": "2026-01-28", "price": 72.16, "wma": 83.37, "pct": 13.45, "bucket": "10\u201320%"}], "CINF": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}], "SPGI": [{"date": "2026-02-03", "price": 24.62, "wma": 32.66, "pct": 24.61, "bucket": "20%+"}], "EMR": [{"date": "2026-01-28", "price": 91.48, "wma": 92.58, "pct": 1.18, "bucket": "0\u20135%"}], "PKG": [{"date": "2026-02-02", "price": 62.94, "wma": 135.63, "pct": 53.59, "bucket": "20%+"}], "NKE": [{"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "PAYX": [{"date": "2026-02-02", "price": 56.08, "wma": 69.17, "pct": 18.93, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "PFG": [{"date": "2026-01-29", "price": 55.2, "wma": 69.36, "pct": 20.41, "bucket": "20%+"}], "MMM": [{"date": "2026-01-29", "price": 204.0, "wma": 225.08, "pct": 9.36, "bucket": "5\u201310%"}], "TAP": [{"date": "2026-01-29", "price": 61.93, "wma": 76.94, "pct": 19.51, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 135.43, "wma": 149.14, "pct": 9.19, "bucket": "5\u201310%"}], "EBAY": [{"date": "2026-01-28", "price": 124.72, "wma": 183.92, "pct": 32.19, "bucket": "20%+"}], "NI": [{"date": "2026-01-29", "price": 208.92, "wma": 249.93, "pct": 16.41, "bucket": "10\u201320%"}], "ANET": [{"date": "2026-01-28", "price": 15.19, "wma": 16.47, "pct": 7.8, "bucket": "5\u201310%"}], "REG": [{"date": "2026-02-02", "price": 11.18, "wma": 15.05, "pct": 25.71, "bucket": "20%+"}], "DDOG": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}], "TPL": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}, {"date": "2026-02-03", "price": 193.02, "wma": 372.52, "pct": 48.19, "bucket": "20%+"}], "WM": [{"date": "2026-01-28", "price": 26.21, "wma": 30.97, "pct": 15.38, "bucket": "10\u201320%"}], "FOX": [{"date": "2026-02-02", "price": 248.76, "wma": 406.6, "pct": 38.82, "bucket": "20%+"}, {"date": "2026-02-03", "price": 26.9, "wma": 39.78, "pct": 32.37, "bucket": "20%+"}], "APTV": [{"date": "2026-02-03", "price": 91.79, "wma": 92.56, "pct": 0.83, "bucket": "0\u20135%"}], "PNW": [{"date": "2026-01-29", "price": 55.2, "wma": 69.36, "pct": 20.41, "bucket": "20%+"}], "CB": [{"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "SMCI": [{"date": "2026-02-03", "price": 24.62, "wma": 32.66, "pct": 24.61, "bucket": "20%+"}], "KMI": [{"date": "2026-01-28", "price": 27.78, "wma": 40.85, "pct": 31.99, "bucket": "20%+"}, {"date": "2026-02-02", "price": 28.88, "wma": 40.74, "pct": 29.12, "bucket": "20%+"}], "HON": [{"date": "2026-01-28", "price": 17.68, "wma": 25.57, "pct": 30.86, "bucket": "20%+"}], "XEL": [{"date": "2026-01-29", "price": 26.35, "wma": 30.97, "pct": 14.93, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 111.19, "wma": 116.59, "pct": 4.63, "bucket": "0\u20135%"}], "DHI": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 53.82, "wma": 101.46, "pct": 46.96, "bucket": "20%+"}], "PHM": [{"date": "2026-02-02", "price": 62.94, "wma": 135.63, "pct": 53.59, "bucket": "20%+"}], "TXT": [{"date": "2026-02-03", "price": 434.09, "wma": 550.61, "pct": 21.16, "bucket": "20%+"}], "UNP": [{"date": "2026-01-29", "price": 31.25, "wma": 71.53, "pct": 56.31, "bucket": "20%+"}, {"date": "2026-02-02", "price": 26.25, "wma": 30.93, "pct": 15.12, "bucket": "10\u201320%"}], "RTX": [{"date": "2026-01-28", "price": 44.35, "wma": 61.34, "pct": 27.7, "bucket": "20%+"}], "NSC": [{"date": "2026-01-28", "price": 137.16, "wma": 140.89, "pct": 2.64, "bucket": "0\u20135%"}, {"date": "2026-01-29", "price": 282.1, "wma": 306.59, "pct": 7.99, "bucket": "5\u201310%"}], "COP": [{"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}], "LIN": [{"date": "2026-01-29", "price": 27.16, "wma": 40.85, "pct": 33.51, "bucket": "20%+"}, {"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "UPS": [{"date": "2026-02-02", "price": 26.25, "wma": 30.93, "pct": 15.12, "bucket": "10\u201320%"}], "CBRE": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}], "CNC": [{"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}], "DLTR": [{"date": "2026-02-03", "price": 53.82, "wma": 101.46, "pct": 46.96, "bucket": "20%+"}], "TSLA": [{"date": "2026-02-02", "price": 187.2, "wma": 372.49, "pct": 49.74, "bucket": "20%+"}], "AKAM": [{"date": "2026-01-29", "price": 106.09, "wma": 109.67, "pct": 3.26, "bucket": "0\u20135%"}], "AOS": [{"date": "2026-01-28", "price": 15.19, "wma": 16.47, "pct": 7.8, "bucket": "5\u201310%"}, {"date": "2026-01-29", "price": 15.04, "wma": 16.47, "pct": 8.71, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 16.09, "wma": 16.25, "pct": 1.01, "bucket": "0\u20135%"}], "CI": [{"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}], "LULU": [{"date": "2026-01-29", "price": 27.16, "wma": 40.85, "pct": 33.51, "bucket": "20%+"}, {"date": "2026-02-02", "price": 72.53, "wma": 95.23, "pct": 23.84, "bucket": "20%+"}], "MU": [{"date": "2026-01-29", "price": 208.92, "wma": 249.93, "pct": 16.41, "bucket": "10\u201320%"}], "WST": [{"date": "2026-01-29", "price": 26.35, "wma": 30.97, "pct": 14.93, "bucket": "10\u201320%"}], "ROST": [{"date": "2026-01-29", "price": 99.24, "wma": 117.95, "pct": 15.86, "bucket": "10\u201320%"}], "FSLR": [{"date": "2026-02-03", "price": 38.94, "wma": 44.68, "pct": 12.85, "bucket": "10\u201320%"}], "TTD": [{"date": "2026-01-28", "price": 194.01, "wma": 373.76, "pct": 48.09, "bucket": "20%+"}, {"date": "2026-02-03", "price": 434.09, "wma": 550.61, "pct": 21.16, "bucket": "20%+"}], "AAPL": [{"date": "2026-01-28", "price": 270.43, "wma": 297.6, "pct": 9.13, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 122.07, "wma": 127.87, "pct": 4.53, "bucket": "0\u20135%"}], "TPR": [{"date": "2026-02-03", "price": 135.43, "wma": 149.14, "pct": 9.19, "bucket": "5\u201310%"}], "PFE": [{"date": "2026-02-02", "price": 62.94, "wma": 135.63, "pct": 53.59, "bucket": "20%+"}], "WSM": [{"date": "2026-01-29", "price": 26.35, "wma": 30.97, "pct": 14.93, "bucket": "10\u201320%"}], "TYL": [{"date": "2026-01-28", "price": 194.01, "wma": 373.76, "pct": 48.09, "bucket": "20%+"}, {"date": "2026-01-29", "price": 190.54, "wma": 191.17, "pct": 0.33, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 26.25, "wma": 30.93, "pct": 15.12, "bucket": "10\u201320%"}], "NEE": [{"date": "2026-01-28", "price": 269.86, "wma": 407.56, "pct": 33.79, "bucket": "20%+"}, {"date": "2026-02-02", "price": 135.2, "wma": 140.65, "pct": 3.88, "bucket": "0\u20135%"}], "SRE": [{"date": "2026-02-03", "price": 24.62, "wma": 32.66, "pct": 24.61, "bucket": "20%+"}], "WRB": [{"date": "2026-01-29", "price": 26.35, "wma": 30.97, "pct": 14.93, "bucket": "10\u201320%"}], "AMD": [{"date": "2026-02-02", "price": 14.73, "wma": 16.25, "pct": 9.34, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 109.02, "wma": 109.66, "pct": 0.58, "bucket": "0\u20135%"}], "PODD": [{"date": "2026-01-29", "price": 55.2, "wma": 69.36, "pct": 20.41, "bucket": "20%+"}], "MAR": [{"date": "2026-01-29", "price": 107.24, "wma": 116.63, "pct": 8.05, "bucket": "5\u201310%"}], "EOG": [{"date": "2026-01-28", "price": 28.41, "wma": 33.24, "pct": 14.54, "bucket": "10\u201320%"}], "TRV": [{"date": "2026-01-28", "price": 194.01, "wma": 373.76, "pct": 48.09, "bucket": "20%+"}], "UDR": [{"date": "2026-01-28", "price": 72.16, "wma": 83.37, "pct": 13.45, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 26.25, "wma": 30.93, "pct": 15.12, "bucket": "10\u201320%"}], "CDNS": [{"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}], "FIS": [{"date": "2026-02-02", "price": 248.76, "wma": 406.6, "pct": 38.82, "bucket": "20%+"}], "AEP": [{"date": "2026-01-28", "price": 299.58, "wma": 435.03, "pct": 31.14, "bucket": "20%+"}], "EXPE": [{"date": "2026-01-28", "price": 41.9, "wma": 66.2, "pct": 36.71, "bucket": "20%+"}, {"date": "2026-01-29", "price": 91.96, "wma": 92.58, "pct": 0.67, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 271.54, "wma": 290.81, "pct": 6.63, "bucket": "5\u201310%"}], "TSN": [{"date": "2026-01-28", "price": 194.01, "wma": 373.76, "pct": 48.09, "bucket": "20%+"}, {"date": "2026-02-02", "price": 187.2, "wma": 372.49, "pct": 49.74, "bucket": "20%+"}, {"date": "2026-02-03", "price": 203.77, "wma": 208.91, "pct": 2.46, "bucket": "0\u20135%"}], "MO": [{"date": "2026-02-02", "price": 118.76, "wma": 143.08, "pct": 17.0, "bucket": "10\u201320%"}], "NVR": [{"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "TKO": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}, {"date": "2026-02-03", "price": 135.43, "wma": 149.14, "pct": 9.19, "bucket": "5\u201310%"}], "ACN": [{"date": "2026-02-03", "price": 240.79, "wma": 242.78, "pct": 0.82, "bucket": "0\u20135%"}], "SYK": [{"date": "2026-01-29", "price": 61.93, "wma": 76.94, "pct": 19.51, "bucket": "10\u201320%"}], "DD": [{"date": "2026-02-03", "price": 185.95, "wma": 188.11, "pct": 1.15, "bucket": "0\u20135%"}], "KVUE": [{"date": "2026-01-28", "price": 73.36, "wma": 95.5, "pct": 23.19, "bucket": "20%+"}], "CAH": [{"date": "2026-02-02", "price": 266.79, "wma": 297.3, "pct": 10.26, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 78.2, "wma": 83.63, "pct": 6.49, "bucket": "5\u201310%"}], "IFF": [{"date": "2026-02-02", "price": 117.22, "wma": 119.51, "pct": 1.92, "bucket": "0\u20135%"}], "SNDK": [{"date": "2026-02-03", "price": 19.0, "wma": 27.79, "pct": 31.62, "bucket": "20%+"}], "AMAT": [{"date": "2026-01-28", "price": 164.92, "wma": 241.83, "pct": 31.8, "bucket": "20%+"}, {"date": "2026-01-29", "price": 245.97, "wma": 246.29, "pct": 0.13, "bucket": "0\u20135%"}, {"date": "2026-02-03", "price": 91.79, "wma": 92.56, "pct": 0.83, "bucket": "0\u20135%"}], "AMCR": [{"date": "2026-02-03", "price": 16.09, "wma": 16.25, "pct": 1.01, "bucket": "0\u20135%"}], "VTR": [{"date": "2026-01-28", "price": 149.86, "wma": 150.25, "pct": 0.26, "bucket": "0\u20135%"}, {"date": "2026-01-29", "price": 196.67, "wma": 373.77, "pct": 47.38, "bucket": "20%+"}], "J": [{"date": "2026-01-29", "price": 141.78, "wma": 144.99, "pct": 2.21, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 117.22, "wma": 119.51, "pct": 1.92, "bucket": "0\u20135%"}], "CMI": [{"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}], "TEL": [{"date": "2026-01-29", "price": 71.35, "wma": 103.8, "pct": 31.26, "bucket": "20%+"}, {"date": "2026-02-02", "price": 79.15, "wma": 79.87, "pct": 0.9, "bucket": "0\u20135%"}], "AIG": [{"date": "2026-01-29", "price": 106.09, "wma": 109.67, "pct": 3.26, "bucket": "0\u20135%"}], "CRL": [{"date": "2026-01-28", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}], "DELL": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 53.82, "wma": 101.46, "pct": 46.96, "bucket": "20%+"}], "MOH": [{"date": "2026-02-02", "price": 341.83, "wma": 433.78, "pct": 21.2, "bucket": "20%+"}], "GM": [{"date": "2026-01-28", "price": 40.62, "wma": 44.64, "pct": 9.01, "bucket": "5\u201310%"}], "ECL": [{"date": "2026-01-29", "price": 86.92, "wma": 104.29, "pct": 16.66, "bucket": "10\u201320%"}], "CMS": [{"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}], "ABBV": [{"date": "2026-01-28", "price": 270.43, "wma": 297.6, "pct": 9.13, "bucket": "5\u201310%"}, {"date": "2026-01-29", "price": 291.65, "wma": 434.99, "pct": 32.95, "bucket": "20%+"}, {"date": "2026-02-03", "price": 240.79, "wma": 242.78, "pct": 0.82, "bucket": "0\u20135%"}], "MAS": [{"date": "2026-01-29", "price": 107.24, "wma": 116.63, "pct": 8.05, "bucket": "5\u201310%"}], "FTNT": [{"date": "2026-01-29", "price": 40.28, "wma": 44.64, "pct": 9.77, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 26.9, "wma": 39.78, "pct": 32.37, "bucket": "20%+"}], "ERIE": [{"date": "2026-02-02", "price": 42.8, "wma": 65.98, "pct": 35.14, "bucket": "20%+"}], "XYZ": [{"date": "2026-02-02", "price": 111.19, "wma": 116.59, "pct": 4.63, "bucket": "0\u20135%"}], "FANG": [{"date": "2026-01-28", "price": 28.41, "wma": 33.24, "pct": 14.54, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 38.94, "wma": 44.68, "pct": 12.85, "bucket": "10\u201320%"}], "IT": [{"date": "2026-01-29", "price": 141.78, "wma": 144.99, "pct": 2.21, "bucket": "0\u20135%"}], "O": [{"date": "2026-01-29", "price": 29.24, "wma": 33.25, "pct": 12.06, "bucket": "10\u201320%"}], "CME": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}], "AMP": [{"date": "2026-02-03", "price": 109.02, "wma": 109.66, "pct": 0.58, "bucket": "0\u20135%"}], "V": [{"date": "2026-01-28", "price": 149.86, "wma": 150.25, "pct": 0.26, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 28.53, "wma": 36.2, "pct": 21.18, "bucket": "20%+"}], "ALGN": [{"date": "2026-02-02", "price": 163.63, "wma": 240.54, "pct": 31.97, "bucket": "20%+"}], "ZBRA": [{"date": "2026-01-29", "price": 69.6, "wma": 83.36, "pct": 16.5, "bucket": "10\u201320%"}], "EXR": [{"date": "2026-01-29", "price": 91.96, "wma": 92.58, "pct": 0.67, "bucket": "0\u20135%"}], "RSG": [{"date": "2026-02-03", "price": 67.21, "wma": 103.48, "pct": 35.05, "bucket": "20%+"}], "SWKS": [{"date": "2026-01-29", "price": 61.93, "wma": 76.94, "pct": 19.51, "bucket": "10\u201320%"}], "TGT": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}, {"date": "2026-02-02", "price": 79.15, "wma": 79.87, "pct": 0.9, "bucket": "0\u20135%"}], "ETN": [{"date": "2026-01-28", "price": 91.48, "wma": 92.58, "pct": 1.18, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 29.59, "wma": 33.2, "pct": 10.88, "bucket": "10\u201320%"}], "MNST": [{"date": "2026-01-29", "price": 115.21, "wma": 143.74, "pct": 19.85, "bucket": "10\u201320%"}], "HPE": [{"date": "2026-01-28", "price": 224.54, "wma": 225.91, "pct": 0.61, "bucket": "0\u20135%"}], "KR": [{"date": "2026-01-28", "price": 73.36, "wma": 95.5, "pct": 23.19, "bucket": "20%+"}, {"date": "2026-02-03", "price": 329.83, "wma": 337.5, "pct": 2.27, "bucket": "0\u20135%"}], "CPB": [{"date": "2026-01-29", "price": 115.23, "wma": 123.54, "pct": 6.73, "bucket": "5\u201310%"}], "ADM": [{"date": "2026-02-03", "price": 122.07, "wma": 127.87, "pct": 4.53, "bucket": "0\u20135%"}], "BMY": [{"date": "2026-02-03", "price": 173.13, "wma": 193.15, "pct": 10.36, "bucket": "10\u201320%"}], "D": [{"date": "2026-01-28", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 51.73, "wma": 76.88, "pct": 32.71, "bucket": "20%+"}], "AMZN": [{"date": "2026-01-28", "price": 15.19, "wma": 16.47, "pct": 7.8, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 240.79, "wma": 242.78, "pct": 0.82, "bucket": "0\u20135%"}], "PCG": [{"date": "2026-01-29", "price": 138.87, "wma": 140.89, "pct": 1.44, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 62.94, "wma": 135.63, "pct": 53.59, "bucket": "20%+"}], "KO": [{"date": "2026-01-28", "price": 27.78, "wma": 40.85, "pct": 31.99, "bucket": "20%+"}], "URI": [{"date": "2026-01-28", "price": 149.86, "wma": 150.25, "pct": 0.26, "bucket": "0\u20135%"}], "PSA": [{"date": "2026-02-02", "price": 15.08, "wma": 16.03, "pct": 5.95, "bucket": "5\u201310%"}], "CEG": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 54.15, "wma": 101.46, "pct": 46.63, "bucket": "20%+"}], "FE": [{"date": "2026-02-02", "price": 271.54, "wma": 290.81, "pct": 6.63, "bucket": "5\u201310%"}], "CPT": [{"date": "2026-01-28", "price": 174.83, "wma": 211.3, "pct": 17.26, "bucket": "10\u201320%"}], "EQR": [{"date": "2026-01-28", "price": 182.81, "wma": 353.24, "pct": 48.25, "bucket": "20%+"}], "DE": [{"date": "2026-01-29", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-03", "price": 53.82, "wma": 101.46, "pct": 46.96, "bucket": "20%+"}], "DECK": [{"date": "2026-02-03", "price": 71.96, "wma": 80.79, "pct": 10.93, "bucket": "10\u201320%"}], "SO": [{"date": "2026-01-29", "price": 44.43, "wma": 61.34, "pct": 27.57, "bucket": "20%+"}, {"date": "2026-02-02", "price": 181.14, "wma": 230.47, "pct": 21.4, "bucket": "20%+"}], "SLB": [{"date": "2026-01-29", "price": 44.43, "wma": 61.34, "pct": 27.57, "bucket": "20%+"}], "CVNA": [{"date": "2026-02-02", "price": 84.96, "wma": 103.9, "pct": 18.23, "bucket": "10\u201320%"}], "CDW": [{"date": "2026-01-28", "price": 177.51, "wma": 193.45, "pct": 8.24, "bucket": "5\u201310%"}, {"date": "2026-02-02", "price": 201.91, "wma": 223.01, "pct": 9.46, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 174.29, "wma": 180.9, "pct": 3.65, "bucket": "0\u20135%"}], "ADP": [{"date": "2026-02-03", "price": 122.07, "wma": 127.87, "pct": 4.53, "bucket": "0\u20135%"}], "LRCX": [{"date": "2026-01-29", "price": 27.16, "wma": 40.85, "pct": 33.51, "bucket": "20%+"}, {"date": "2026-02-03", "price": 39.17, "wma": 43.71, "pct": 10.39, "bucket": "10\u201320%"}], "FDX": [{"date": "2026-02-02", "price": 271.54, "wma": 290.81, "pct": 6.63, "bucket": "5\u201310%"}], "WMT": [{"date": "2026-02-02", "price": 28.53, "wma": 36.2, "pct": 21.18, "bucket": "20%+"}], "RL": [{"date": "2026-02-02", "price": 11.18, "wma": 15.05, "pct": 25.71, "bucket": "20%+"}], "NTRS": [{"date": "2026-02-02", "price": 135.2, "wma": 140.65, "pct": 3.88, "bucket": "0\u20135%"}], "COO": [{"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}], "ESS": [{"date": "2026-01-28", "price": 91.48, "wma": 92.58, "pct": 1.18, "bucket": "0\u20135%"}], "WDAY": [{"date": "2026-01-28", "price": 538.7, "wma": 550.99, "pct": 2.23, "bucket": "0\u20135%"}], "LII": [{"date": "2026-01-28", "price": 341.85, "wma": 434.52, "pct": 21.33, "bucket": "20%+"}], "TXN": [{"date": "2026-02-03", "price": 434.09, "wma": 550.61, "pct": 21.16, "bucket": "20%+"}], "ABT": [{"date": "2026-02-03", "price": 271.93, "wma": 434.13, "pct": 37.36, "bucket": "20%+"}], "TRGP": [{"date": "2026-02-03", "price": 135.43, "wma": 149.14, "pct": 9.19, "bucket": "5\u201310%"}], "EQIX": [{"date": "2026-02-02", "price": 38.51, "wma": 43.71, "pct": 11.89, "bucket": "10\u201320%"}], "PEP": [{"date": "2026-01-29", "price": 138.87, "wma": 140.89, "pct": 1.44, "bucket": "0\u20135%"}], "WDC": [{"date": "2026-01-28", "price": 26.21, "wma": 30.97, "pct": 15.38, "bucket": "10\u201320%"}], "ZBH": [{"date": "2026-01-29", "price": 502.98, "wma": 550.81, "pct": 8.68, "bucket": "5\u201310%"}], "RVTY": [{"date": "2026-01-29", "price": 99.24, "wma": 117.95, "pct": 15.86, "bucket": "10\u201320%"}], "TSCO": [{"date": "2026-01-28", "price": 19.05, "wma": 27.86, "pct": 31.62, "bucket": "20%+"}, {"date": "2026-02-03", "price": 70.38, "wma": 83.15, "pct": 15.36, "bucket": "10\u201320%"}], "MS": [{"date": "2026-01-29", "price": 115.21, "wma": 143.74, "pct": 19.85, "bucket": "10\u201320%"}], "AIZ": [{"date": "2026-01-29", "price": 261.22, "wma": 297.55, "pct": 12.21, "bucket": "10\u201320%"}], "XOM": [{"date": "2026-01-29", "price": 69.6, "wma": 83.36, "pct": 16.5, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 111.19, "wma": 116.59, "pct": 4.63, "bucket": "0\u20135%"}], "JKHY": [{"date": "2026-01-29", "price": 141.78, "wma": 144.99, "pct": 2.21, "bucket": "0\u20135%"}, {"date": "2026-02-02", "price": 28.88, "wma": 40.74, "pct": 29.12, "bucket": "20%+"}], "MDT": [{"date": "2026-01-29", "price": 74.0, "wma": 95.51, "pct": 22.52, "bucket": "20%+"}, {"date": "2026-02-02", "price": 199.17, "wma": 224.97, "pct": 11.47, "bucket": "10\u201320%"}], "TMO": [{"date": "2026-01-29", "price": 31.25, "wma": 71.53, "pct": 56.31, "bucket": "20%+"}, {"date": "2026-02-02", "price": 187.2, "wma": 372.49, "pct": 49.74, "bucket": "20%+"}, {"date": "2026-02-03", "price": 193.02, "wma": 372.52, "pct": 48.19, "bucket": "20%+"}], "CCL": [{"date": "2026-02-02", "price": 54.15, "wma": 101.46, "pct": 46.63, "bucket": "20%+"}], "GD": [{"date": "2026-01-28", "price": 80.48, "wma": 86.32, "pct": 6.77, "bucket": "5\u201310%"}], "STLD": [{"date": "2026-02-03", "price": 24.62, "wma": 32.66, "pct": 24.61, "bucket": "20%+"}], "PAYC": [{"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "ROP": [{"date": "2026-01-29", "price": 99.24, "wma": 117.95, "pct": 15.86, "bucket": "10\u201320%"}], "GLW": [{"date": "2026-01-28", "price": 40.62, "wma": 44.64, "pct": 9.01, "bucket": "5\u201310%"}, {"date": "2026-01-29", "price": 80.37, "wma": 86.32, "pct": 6.89, "bucket": "5\u201310%"}], "DOV": [{"date": "2026-02-02", "price": 126.83, "wma": 183.73, "pct": 30.97, "bucket": "20%+"}], "COIN": [{"date": "2026-02-02", "price": 113.27, "wma": 123.81, "pct": 8.51, "bucket": "5\u201310%"}], "WELL": [{"date": "2026-02-02", "price": 28.53, "wma": 36.2, "pct": 21.18, "bucket": "20%+"}], "UNH": [{"date": "2026-02-02", "price": 26.25, "wma": 30.93, "pct": 15.12, "bucket": "10\u201320%"}], "EL": [{"date": "2026-02-03", "price": 126.16, "wma": 183.73, "pct": 31.33, "bucket": "20%+"}], "EVRG": [{"date": "2026-01-29", "price": 43.6, "wma": 66.21, "pct": 34.15, "bucket": "20%+"}], "L": [{"date": "2026-01-28", "price": 105.88, "wma": 116.63, "pct": 9.21, "bucket": "5\u201310%"}], "OTIS": [{"date": "2026-01-28", "price": 64.95, "wma": 135.83, "pct": 52.18, "bucket": "20%+"}, {"date": "2026-02-03", "price": 22.45, "wma": 23.08, "pct": 2.75, "bucket": "0\u20135%"}], "DOW": [{"date": "2026-02-02", "price": 143.51, "wma": 144.57, "pct": 0.73, "bucket": "0\u20135%"}], "AZO": [{"date": "2026-01-29", "price": 164.12, "wma": 241.83, "pct": 32.13, "bucket": "20%+"}], "TFC": [{"date": "2026-01-29", "price": 120.38, "wma": 191.97, "pct": 37.29, "bucket": "20%+"}], "WTW": [{"date": "2026-01-29", "price": 26.35, "wma": 30.97, "pct": 14.93, "bucket": "10\u201320%"}], "GPC": [{"date": "2026-01-29", "price": 40.28, "wma": 44.64, "pct": 9.77, "bucket": "5\u201310%"}], "MET": [{"date": "2026-01-28", "price": 39.16, "wma": 43.67, "pct": 10.33, "bucket": "10\u201320%"}], "BK": [{"date": "2026-01-29", "price": 181.34, "wma": 193.47, "pct": 6.27, "bucket": "5\u201310%"}], "ALB": [{"date": "2026-01-29", "price": 261.22, "wma": 297.55, "pct": 12.21, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 14.73, "wma": 16.25, "pct": 9.34, "bucket": "5\u201310%"}], "MA": [{"date": "2026-02-02", "price": 331.76, "wma": 337.51, "pct": 1.7, "bucket": "0\u20135%"}], "CTRA": [{"date": "2026-01-28", "price": 72.1, "wma": 80.79, "pct": 10.75, "bucket": "10\u201320%"}, {"date": "2026-02-02", "price": 63.06, "wma": 63.49, "pct": 0.67, "bucket": "0\u20135%"}, {"date": "2026-02-03", "price": 185.95, "wma": 188.11, "pct": 1.15, "bucket": "0\u20135%"}], "JNJ": [{"date": "2026-01-28", "price": 73.36, "wma": 95.5, "pct": 23.19, "bucket": "20%+"}, {"date": "2026-02-02", "price": 223.42, "wma": 225.69, "pct": 1.01, "bucket": "0\u20135%"}], "TRMB": [{"date": "2026-01-28", "price": 19.05, "wma": 27.86, "pct": 31.62, "bucket": "20%+"}, {"date": "2026-02-02", "price": 141.13, "wma": 149.17, "pct": 5.39, "bucket": "5\u201310%"}, {"date": "2026-02-03", "price": 135.43, "wma": 149.14, "pct": 9.19, "bucket": "5\u201310%"}]}, "latest_stocks": [{"symbol": "TPL", "price": 193.02, "200WMA": 372.52, "pct_below_200WMA": 48.19, "bucket": "20%+"}, {"symbol": "TMO", "price": 193.02, "200WMA": 372.52, "pct_below_200WMA": 48.19, "bucket": "20%+"}, {"symbol": "DLR", "price": 53.82, "200WMA": 101.46, "pct_below_200WMA": 46.96, "bucket": "20%+"}, {"symbol": "DLTR", "price": 53.82, "200WMA": 101.46, "pct_below_200WMA": 46.96, "bucket": "20%+"}, {"symbol": "DHI", "price": 53.82, "200WMA": 101.46, "pct_below_200WMA": 46.96, "bucket": "20%+"}, {"symbol": "DELL", "price": 53.82, "200WMA": 101.46, "pct_below_200WMA": 46.96, "bucket": "20%+"}, {"symbol": "DE", "price": 53.82, "200WMA": 101.46, "pct_below_200WMA": 46.96, "bucket": "20%+"}, {"symbol": "EFX", "price": 212.74, "200WMA": 351.63, "pct_below_200WMA": 39.5, "bucket": "20%+"}, {"symbol": "ACGL", "price": 271.93, "200WMA": 434.13, "pct_below_200WMA": 37.36, "bucket": "20%+"}, {"symbol": "ABT", "price": 271.93, "200WMA": 434.13, "pct_below_200WMA": 37.36, "bucket": "20%+"}, {"symbol": "ADBE", "price": 271.93, "200WMA": 434.13, "pct_below_200WMA": 37.36, "bucket": "20%+"}, {"symbol": "ADI", "price": 271.93, "200WMA": 434.13, "pct_below_200WMA": 37.36, "bucket": "20%+"}, {"symbol": "RSG", "price": 67.21, "200WMA": 103.48, "pct_below_200WMA": 35.05, "bucket": "20%+"}, {"symbol": "COF", "price": 51.73, "200WMA": 76.88, "pct_below_200WMA": 32.71, "bucket": "20%+"}, {"symbol": "DG", "price": 51.73, "200WMA": 76.88, "pct_below_200WMA": 32.71, "bucket": "20%+"}, {"symbol": "D", "price": 51.73, "200WMA": 76.88, "pct_below_200WMA": 32.71, "bucket": "20%+"}, {"symbol": "FTNT", "price": 26.9, "200WMA": 39.78, "pct_below_200WMA": 32.37, "bucket": "20%+"}, {"symbol": "FRT", "price": 26.9, "200WMA": 39.78, "pct_below_200WMA": 32.37, "bucket": "20%+"}, {"symbol": "FOX", "price": 26.9, "200WMA": 39.78, "pct_below_200WMA": 32.37, "bucket": "20%+"}, {"symbol": "SPG", "price": 19.0, "200WMA": 27.79, "pct_below_200WMA": 31.62, "bucket": "20%+"}, {"symbol": "SBAC", "price": 19.0, "200WMA": 27.79, "pct_below_200WMA": 31.62, "bucket": "20%+"}, {"symbol": "SNDK", "price": 19.0, "200WMA": 27.79, "pct_below_200WMA": 31.62, "bucket": "20%+"}, {"symbol": "EL", "price": 126.16, "200WMA": 183.73, "pct_below_200WMA": 31.33, "bucket": "20%+"}, {"symbol": "EA", "price": 126.16, "200WMA": 183.73, "pct_below_200WMA": 31.33, "bucket": "20%+"}, {"symbol": "SRE", "price": 24.62, "200WMA": 32.66, "pct_below_200WMA": 24.61, "bucket": "20%+"}, {"symbol": "SPGI", "price": 24.62, "200WMA": 32.66, "pct_below_200WMA": 24.61, "bucket": "20%+"}, {"symbol": "SMCI", "price": 24.62, "200WMA": 32.66, "pct_below_200WMA": 24.61, "bucket": "20%+"}, {"symbol": "STLD", "price": 24.62, "200WMA": 32.66, "pct_below_200WMA": 24.61, "bucket": "20%+"}, {"symbol": "QCOM", "price": 46.5, "200WMA": 61.28, "pct_below_200WMA": 24.12, "bucket": "20%+"}, {"symbol": "LLY", "price": 338.65, "200WMA": 433.76, "pct_below_200WMA": 21.93, "bucket": "20%+"}, {"symbol": "TXT", "price": 434.09, "200WMA": 550.61, "pct_below_200WMA": 21.16, "bucket": "20%+"}, {"symbol": "TXN", "price": 434.09, "200WMA": 550.61, "pct_below_200WMA": 21.16, "bucket": "20%+"}, {"symbol": "TTD", "price": 434.09, "200WMA": 550.61, "pct_below_200WMA": 21.16, "bucket": "20%+"}, {"symbol": "TSCO", "price": 70.38, "200WMA": 83.15, "pct_below_200WMA": 15.36, "bucket": "10\u201320%"}, {"symbol": "TECH", "price": 70.38, "200WMA": 83.15, "pct_below_200WMA": 15.36, "bucket": "10\u201320%"}, {"symbol": "EXPD", "price": 114.98, "200WMA": 132.02, "pct_below_200WMA": 12.91, "bucket": "10\u201320%"}, {"symbol": "FANG", "price": 38.94, "200WMA": 44.68, "pct_below_200WMA": 12.85, "bucket": "10\u201320%"}, {"symbol": "FSLR", "price": 38.94, "200WMA": 44.68, "pct_below_200WMA": 12.85, "bucket": "10\u201320%"}, {"symbol": "FIX", "price": 38.94, "200WMA": 44.68, "pct_below_200WMA": 12.85, "bucket": "10\u201320%"}, {"symbol": "KLAC", "price": 16.45, "200WMA": 18.56, "pct_below_200WMA": 11.37, "bucket": "10\u201320%"}, {"symbol": "KHC", "price": 16.45, "200WMA": 18.56, "pct_below_200WMA": 11.37, "bucket": "10\u201320%"}, {"symbol": "DAL", "price": 71.96, "200WMA": 80.79, "pct_below_200WMA": 10.93, "bucket": "10\u201320%"}, {"symbol": "DAY", "price": 71.96, "200WMA": 80.79, "pct_below_200WMA": 10.93, "bucket": "10\u201320%"}, {"symbol": "DASH", "price": 71.96, "200WMA": 80.79, "pct_below_200WMA": 10.93, "bucket": "10\u201320%"}, {"symbol": "DECK", "price": 71.96, "200WMA": 80.79, "pct_below_200WMA": 10.93, "bucket": "10\u201320%"}, {"symbol": "LYV", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "LVS", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "LIN", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "LRCX", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "LH", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "LOW", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "LYB", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "LW", "price": 39.17, "200WMA": 43.71, "pct_below_200WMA": 10.39, "bucket": "10\u201320%"}, {"symbol": "BMY", "price": 173.13, "200WMA": 193.15, "pct_below_200WMA": 10.36, "bucket": "10\u201320%"}, {"symbol": "TPR", "price": 135.43, "200WMA": 149.14, "pct_below_200WMA": 9.19, "bucket": "5\u201310%"}, {"symbol": "TRMB", "price": 135.43, "200WMA": 149.14, "pct_below_200WMA": 9.19, "bucket": "5\u201310%"}, {"symbol": "TRGP", "price": 135.43, "200WMA": 149.14, "pct_below_200WMA": 9.19, "bucket": "5\u201310%"}, {"symbol": "TKO", "price": 135.43, "200WMA": 149.14, "pct_below_200WMA": 9.19, "bucket": "5\u201310%"}, {"symbol": "TAP", "price": 135.43, "200WMA": 149.14, "pct_below_200WMA": 9.19, "bucket": "5\u201310%"}, {"symbol": "BXP", "price": 26.46, "200WMA": 28.83, "pct_below_200WMA": 8.23, "bucket": "5\u201310%"}, {"symbol": "CARR", "price": 26.46, "200WMA": 28.83, "pct_below_200WMA": 8.23, "bucket": "5\u201310%"}, {"symbol": "BX", "price": 26.46, "200WMA": 28.83, "pct_below_200WMA": 8.23, "bucket": "5\u201310%"}, {"symbol": "BRO", "price": 26.46, "200WMA": 28.83, "pct_below_200WMA": 8.23, "bucket": "5\u201310%"}, {"symbol": "C", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "CAH", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "BR", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "BKR", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "BALL", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "CBOE", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "CB", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "CAT", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "CAG", "price": 78.2, "200WMA": 83.63, "pct_below_200WMA": 6.49, "bucket": "5\u201310%"}, {"symbol": "CHTR", "price": 125.89, "200WMA": 133.07, "pct_below_200WMA": 5.4, "bucket": "5\u201310%"}, {"symbol": "CMCSA", "price": 125.89, "200WMA": 133.07, "pct_below_200WMA": 5.4, "bucket": "5\u201310%"}, {"symbol": "JPM", "price": 41.11, "200WMA": 43.31, "pct_below_200WMA": 5.07, "bucket": "5\u201310%"}, {"symbol": "APP", "price": 235.08, "200WMA": 246.37, "pct_below_200WMA": 4.58, "bucket": "0\u20135%"}, {"symbol": "ADP", "price": 122.07, "200WMA": 127.87, "pct_below_200WMA": 4.53, "bucket": "0\u20135%"}, {"symbol": "ADM", "price": 122.07, "200WMA": 127.87, "pct_below_200WMA": 4.53, "bucket": "0\u20135%"}, {"symbol": "AAPL", "price": 122.07, "200WMA": 127.87, "pct_below_200WMA": 4.53, "bucket": "0\u20135%"}, {"symbol": "CNP", "price": 118.56, "200WMA": 123.83, "pct_below_200WMA": 4.26, "bucket": "0\u20135%"}, {"symbol": "INCY", "price": 216.6, "200WMA": 225.66, "pct_below_200WMA": 4.02, "bucket": "0\u20135%"}, {"symbol": "CDW", "price": 174.29, "200WMA": 180.9, "pct_below_200WMA": 3.65, "bucket": "0\u20135%"}, {"symbol": "CHD", "price": 174.29, "200WMA": 180.9, "pct_below_200WMA": 3.65, "bucket": "0\u20135%"}, {"symbol": "PAYC", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "NKE", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "NVR", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "ORCL", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "ON", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "ORLY", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "OTIS", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "PAYX", "price": 22.45, "200WMA": 23.08, "pct_below_200WMA": 2.75, "bucket": "0\u20135%"}, {"symbol": "TSN", "price": 203.77, "200WMA": 208.91, "pct_below_200WMA": 2.46, "bucket": "0\u20135%"}, {"symbol": "IP", "price": 329.83, "200WMA": 337.5, "pct_below_200WMA": 2.27, "bucket": "0\u20135%"}, {"symbol": "JBL", "price": 329.83, "200WMA": 337.5, "pct_below_200WMA": 2.27, "bucket": "0\u20135%"}, {"symbol": "KMB", "price": 329.83, "200WMA": 337.5, "pct_below_200WMA": 2.27, "bucket": "0\u20135%"}, {"symbol": "KR", "price": 329.83, "200WMA": 337.5, "pct_below_200WMA": 2.27, "bucket": "0\u20135%"}, {"symbol": "INVH", "price": 329.83, "200WMA": 337.5, "pct_below_200WMA": 2.27, "bucket": "0\u20135%"}, {"symbol": "DD", "price": 185.95, "200WMA": 188.11, "pct_below_200WMA": 1.15, "bucket": "0\u20135%"}, {"symbol": "CTRA", "price": 185.95, "200WMA": 188.11, "pct_below_200WMA": 1.15, "bucket": "0\u20135%"}, {"symbol": "HCA", "price": 62.76, "200WMA": 63.49, "pct_below_200WMA": 1.15, "bucket": "0\u20135%"}, {"symbol": "HAL", "price": 62.76, "200WMA": 63.49, "pct_below_200WMA": 1.15, "bucket": "0\u20135%"}, {"symbol": "AMCR", "price": 16.09, "200WMA": 16.25, "pct_below_200WMA": 1.01, "bucket": "0\u20135%"}, {"symbol": "AOS", "price": 16.09, "200WMA": 16.25, "pct_below_200WMA": 1.01, "bucket": "0\u20135%"}, {"symbol": "AMAT", "price": 91.79, "200WMA": 92.56, "pct_below_200WMA": 0.83, "bucket": "0\u20135%"}, {"symbol": "APTV", "price": 91.79, "200WMA": 92.56, "pct_below_200WMA": 0.83, "bucket": "0\u20135%"}, {"symbol": "AMT", "price": 240.79, "200WMA": 242.78, "pct_below_200WMA": 0.82, "bucket": "0\u20135%"}, {"symbol": "ABBV", "price": 240.79, "200WMA": 242.78, "pct_below_200WMA": 0.82, "bucket": "0\u20135%"}, {"symbol": "AMZN", "price": 240.79, "200WMA": 242.78, "pct_below_200WMA": 0.82, "bucket": "0\u20135%"}, {"symbol": "ACN", "price": 240.79, "200WMA": 242.78, "pct_below_200WMA": 0.82, "bucket": "0\u20135%"}, {"symbol": "AMP", "price": 109.02, "200WMA": 109.66, "pct_below_200WMA": 0.58, "bucket": "0\u20135%"}, {"symbol": "AMD", "price": 109.02, "200WMA": 109.66, "pct_below_200WMA": 0.58, "bucket": "0\u20135%"}], "date_range": {"start": "2026-01-28", "end": "2026-02-03"}};
+        
+        // Chart.js default config
+        Chart.defaults.color = '#8b95b0';
+        Chart.defaults.borderColor = '#2a3558';
+        Chart.defaults.font.family = "'JetBrains Mono', monospace";
+        
+        // Tab switching
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+        
+        // Initialize Overview Charts
+        function initOverviewCharts() {
+            const dates = dashboardData.summary.map(s => s.date);
+            const totals = dashboardData.summary.map(s => s.total);
+            const avgPcts = dashboardData.summary.map(s => s.avg_pct);
+            
+            // Total stocks chart
+            new Chart(document.getElementById('totalChart'), {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Total Stocks',
+                        data: totals,
+                        borderColor: '#00ff88',
+                        backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#2a3558' }
+                        },
+                        x: {
+                            grid: { color: '#2a3558' }
+                        }
+                    }
+                }
+            });
+            
+            // Average % chart
+            new Chart(document.getElementById('avgPctChart'), {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Average %',
+                        data: avgPcts,
+                        borderColor: '#00d4ff',
+                        backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#2a3558' }
+                        },
+                        x: {
+                            grid: { color: '#2a3558' }
+                        }
+                    }
+                }
+            });
+            
+            // Bucket distribution chart
+            new Chart(document.getElementById('bucketChart'), {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: '0-5%',
+                            data: dashboardData.summary.map(s => s.bucket_0_5),
+                            backgroundColor: 'rgba(0, 255, 136, 0.8)',
+                            borderColor: '#00ff88',
+                            borderWidth: 2
+                        },
+                        {
+                            label: '5-10%',
+                            data: dashboardData.summary.map(s => s.bucket_5_10),
+                            backgroundColor: 'rgba(0, 212, 255, 0.8)',
+                            borderColor: '#00d4ff',
+                            borderWidth: 2
+                        },
+                        {
+                            label: '10-20%',
+                            data: dashboardData.summary.map(s => s.bucket_10_20),
+                            backgroundColor: 'rgba(179, 102, 255, 0.8)',
+                            borderColor: '#b366ff',
+                            borderWidth: 2
+                        },
+                        {
+                            label: '20%+',
+                            data: dashboardData.summary.map(s => s.bucket_20_plus),
+                            backgroundColor: 'rgba(255, 51, 102, 0.8)',
+                            borderColor: '#ff3366',
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: '#e8edf5',
+                                font: { size: 12, weight: 'bold' },
+                                padding: 15
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { color: '#2a3558' }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grid: { color: '#2a3558' }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Populate stock table
+        function populateStockTable(filter = 'all') {
+            const tbody = document.getElementById('stockTableBody');
+            tbody.innerHTML = '';
+            
+            let stocks = dashboardData.latest_stocks;
+            
+            if (filter !== 'all') {
+                stocks = stocks.filter(s => s.bucket === filter);
+            }
+            
+            stocks.forEach(stock => {
+                const row = tbody.insertRow();
+                row.onclick = () => showStockDetail(stock.symbol);
+                
+                const bucketClass = stock.bucket.replace('–', '-').replace('%+', '-plus').replace('%', '');
+                
+                row.innerHTML = `
+                    <td><span class="symbol">${stock.symbol}</span></td>
+                    <td class="price">$${stock.price.toFixed(2)}</td>
+                    <td class="price">$${stock['200WMA'].toFixed(2)}</td>
+                    <td><span class="pct-badge bucket-${bucketClass}">${stock.pct_below_200WMA.toFixed(2)}%</span></td>
+                    <td><span class="pct-badge bucket-${bucketClass}">${stock.bucket}</span></td>
+                `;
+            });
+        }
+        
+        // Filter stocks by bucket
+        let currentFilter = 'all';
+        function filterBucket(bucket) {
+            currentFilter = bucket;
+            populateStockTable(bucket);
+            
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        }
+        
+        // Search stocks
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('stockSearch').addEventListener('input', (e) => {
+                const search = e.target.value.toUpperCase();
+                const rows = document.querySelectorAll('#stockTableBody tr');
+                
+                rows.forEach(row => {
+                    const symbol = row.cells[0].textContent;
+                    if (symbol.includes(search)) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        });
+        
+        // Sort table
+        let sortOrder = [1, 1, 1, 1, 1];
+        function sortTable(col) {
+            const table = document.getElementById('stockTable');
+            const tbody = table.querySelector('tbody');
+            const rows = Array.from(tbody.rows);
+            
+            sortOrder[col] *= -1;
+            
+            rows.sort((a, b) => {
+                let aVal = a.cells[col].textContent.trim();
+                let bVal = b.cells[col].textContent.trim();
+                
+                // Remove $ and % for numeric comparisons
+                aVal = aVal.replace(/[$%]/g, '');
+                bVal = bVal.replace(/[$%]/g, '');
+                
+                if (!isNaN(aVal) && !isNaN(bVal)) {
+                    return sortOrder[col] * (parseFloat(aVal) - parseFloat(bVal));
+                }
+                
+                return sortOrder[col] * aVal.localeCompare(bVal);
+            });
+            
+            tbody.innerHTML = '';
+            rows.forEach(row => tbody.appendChild(row));
+        }
+        
+        // Populate changes list
+        function populateChangesList() {
+            const container = document.getElementById('changesList');
+            container.innerHTML = '';
+            
+            dashboardData.changes.reverse().forEach(change => {
+                const card = document.createElement('div');
+                card.className = 'change-card';
+                
+                const newSymbols = change.new_symbols.slice(0, 20);
+                const removedSymbols = change.removed_symbols.slice(0, 20);
+                
+                card.innerHTML = `
+                    <div class="change-header">
+                        <div class="change-date">${change.date}</div>
+                        <div class="change-stats">
+                            <div class="change-stat">
+                                <span class="change-stat-value new-entry">+${change.new}</span>
+                                <span>New</span>
+                            </div>
+                            <div class="change-stat">
+                                <span class="change-stat-value exit">-${change.removed}</span>
+                                <span>Exits</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${change.new > 0 ? `
+                        <div style="margin-bottom: 1rem;">
+                            <div style="color: var(--accent-green); font-weight: 700; margin-bottom: 0.5rem;">NEW ENTRIES:</div>
+                            <div class="symbols-grid">
+                                ${newSymbols.map(s => `<div class="symbol-chip" style="color: var(--accent-green);">${s}</div>`).join('')}
+                                ${change.new_symbols.length > 20 ? `<div class="symbol-chip" style="color: var(--text-secondary);">+${change.new_symbols.length - 20}</div>` : ''}
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    ${change.removed > 0 ? `
+                        <div>
+                            <div style="color: var(--accent-red); font-weight: 700; margin-bottom: 0.5rem;">EXITS:</div>
+                            <div class="symbols-grid">
+                                ${removedSymbols.map(s => `<div class="symbol-chip" style="color: var(--accent-red);">${s}</div>`).join('')}
+                                ${change.removed_symbols.length > 20 ? `<div class="symbol-chip" style="color: var(--text-secondary);">+${change.removed_symbols.length - 20}</div>` : ''}
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        // Show stock detail modal
+        function showStockDetail(symbol) {
+            const history = dashboardData.stock_histories[symbol];
+            if (!history) return;
+            
+            const modal = document.getElementById('stockModal');
+            const content = document.getElementById('modalContent');
+            
+            const dates = history.map(h => h.date);
+            const prices = history.map(h => h.price);
+            const wmas = history.map(h => h.wma);
+            const pcts = history.map(h => h.pct);
+            
+            content.innerHTML = `
+                <h2 style="font-family: 'Space Mono', monospace; color: var(--accent-green); margin-bottom: 2rem;">
+                    ${symbol} - Historical Analysis
+                </h2>
+                <canvas id="stockDetailChart" style="height: 400px;"></canvas>
+            `;
+            
+            modal.classList.add('active');
+            
+            // Create chart after modal is visible
+            setTimeout(() => {
+                new Chart(document.getElementById('stockDetailChart'), {
+                    type: 'line',
+                    data: {
+                        labels: dates,
+                        datasets: [
+                            {
+                                label: 'Price',
+                                data: prices,
+                                borderColor: '#00ff88',
+                                backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                                borderWidth: 3,
+                                yAxisID: 'y',
+                                tension: 0.4
+                            },
+                            {
+                                label: '200WMA',
+                                data: wmas,
+                                borderColor: '#00d4ff',
+                                backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                                borderWidth: 3,
+                                yAxisID: 'y',
+                                tension: 0.4
+                            },
+                            {
+                                label: '% Below',
+                                data: pcts,
+                                borderColor: '#ff3366',
+                                backgroundColor: 'rgba(255, 51, 102, 0.1)',
+                                borderWidth: 3,
+                                yAxisID: 'y1',
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: {
+                                    color: '#e8edf5',
+                                    font: { size: 14, weight: 'bold' }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                type: 'linear',
+                                display: true,
+                                position: 'left',
+                                title: {
+                                    display: true,
+                                    text: 'Price ($)',
+                                    color: '#e8edf5'
+                                },
+                                grid: { color: '#2a3558' }
+                            },
+                            y1: {
+                                type: 'linear',
+                                display: true,
+                                position: 'right',
+                                title: {
+                                    display: true,
+                                    text: '% Below 200WMA',
+                                    color: '#e8edf5'
+                                },
+                                grid: { drawOnChartArea: false }
+                            },
+                            x: {
+                                grid: { color: '#2a3558' }
+                            }
+                        }
+                    }
+                });
+            }, 100);
+        }
+        
+        function closeModal() {
+            document.getElementById('stockModal').classList.remove('active');
+        }
+        
+        // Initialize analysis charts
+        function initAnalysisCharts() {
+            // Flow chart
+            new Chart(document.getElementById('flowChart'), {
+                type: 'bar',
+                data: {
+                    labels: dashboardData.changes.map(c => c.date),
+                    datasets: [
+                        {
+                            label: 'New Entries',
+                            data: dashboardData.changes.map(c => c.new),
+                            backgroundColor: 'rgba(0, 255, 136, 0.8)',
+                            borderColor: '#00ff88',
+                            borderWidth: 2
+                        },
+                        {
+                            label: 'Exits',
+                            data: dashboardData.changes.map(c => -c.removed),
+                            backgroundColor: 'rgba(255, 51, 102, 0.8)',
+                            borderColor: '#ff3366',
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: '#e8edf5',
+                                font: { size: 12, weight: 'bold' }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: '#2a3558' }
+                        },
+                        x: {
+                            grid: { color: '#2a3558' }
+                        }
+                    }
+                }
+            });
+            
+            // Pie chart
+            const latest = dashboardData.summary[dashboardData.summary.length - 1];
+            new Chart(document.getElementById('pieChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['0-5%', '5-10%', '10-20%', '20%+'],
+                    datasets: [{
+                        data: [
+                            latest.bucket_0_5,
+                            latest.bucket_5_10,
+                            latest.bucket_10_20,
+                            latest.bucket_20_plus
+                        ],
+                        backgroundColor: [
+                            'rgba(0, 255, 136, 0.8)',
+                            'rgba(0, 212, 255, 0.8)',
+                            'rgba(179, 102, 255, 0.8)',
+                            'rgba(255, 51, 102, 0.8)'
+                        ],
+                        borderColor: [
+                            '#00ff88',
+                            '#00d4ff',
+                            '#b366ff',
+                            '#ff3366'
+                        ],
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#e8edf5',
+                                font: { size: 14, weight: 'bold' },
+                                padding: 20
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Initialize heatmap
+        function initHeatmap() {
+            const container = document.getElementById('heatmap');
+            
+            // Find stocks that appear in multiple scans
+            const stockFrequency = {};
+            Object.keys(dashboardData.stock_histories).forEach(symbol => {
+                stockFrequency[symbol] = dashboardData.stock_histories[symbol].length;
+            });
+            
+            // Get top persistent stocks
+            const persistent = Object.entries(stockFrequency)
+                .filter(([_, count]) => count > 1)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 20);
+            
+            if (persistent.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: var(--text-secondary); padding: 2rem;">No stocks found in multiple scans yet.</p>';
+                return;
+            }
+            
+            const dates = dashboardData.summary.map(s => s.date);
+            
+            let html = '<div style="overflow-x: auto;">';
+            html += '<table style="width: 100%; border-collapse: collapse;">';
+            html += '<thead><tr><th style="padding: 0.5rem; text-align: left; position: sticky; left: 0; background: var(--bg-tertiary); z-index: 10;">Symbol</th>';
+            dates.forEach(date => {
+                html += `<th style="padding: 0.5rem; text-align: center; min-width: 80px;">${date}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+            
+            persistent.forEach(([symbol, _]) => {
+                html += `<tr><td style="padding: 0.5rem; font-weight: 700; position: sticky; left: 0; background: var(--bg-secondary); color: var(--accent-blue);">${symbol}</td>`;
+                
+                dates.forEach(date => {
+                    const history = dashboardData.stock_histories[symbol];
+                    const dayData = history.find(h => h.date === date);
+                    
+                    if (dayData) {
+                        const pct = dayData.pct;
+                        let color = '#00ff88';
+                        if (pct >= 20) color = '#ff3366';
+                        else if (pct >= 10) color = '#b366ff';
+                        else if (pct >= 5) color = '#00d4ff';
+                        
+                        html += `<td style="padding: 0.5rem; text-align: center; background: ${color}22; border: 1px solid ${color}44;">${pct.toFixed(1)}%</td>`;
+                    } else {
+                        html += '<td style="padding: 0.5rem; text-align: center; background: var(--bg-tertiary); opacity: 0.3;">-</td>';
+                    }
+                });
+                
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table></div>';
+            container.innerHTML = html;
+        }
+        
+        // Initialize everything
+        document.addEventListener('DOMContentLoaded', () => {
+            initOverviewCharts();
+            populateStockTable();
+            populateChangesList();
+            initAnalysisCharts();
+            initHeatmap();
+        });
+        
+        // Close modal on escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
